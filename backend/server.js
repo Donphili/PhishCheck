@@ -50,16 +50,9 @@ export function createApp({ config, checker, teamStore = null, teamLimits = {} }
   app.use(cors({ origin: config.frontendOrigins }));
   app.use(express.json({ limit: "10kb" }));
 
-  app.use(
-    "/api/",
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 100,
-      standardHeaders: "draft-8",
-      legacyHeaders: false,
-    })
-  );
-
+  // The health check goes BEFORE the rate limiter on purpose. Render calls it
+  // every few seconds; if it counted toward the limit, Render would get a
+  // "429 Too Many Requests" and wrongly decide the server has failed.
   app.get("/api/health", (req, res) => {
     res.json({
       status: "online",
@@ -73,6 +66,16 @@ export function createApp({ config, checker, teamStore = null, teamLimits = {} }
       teamTraining: Boolean(teamStore),
     });
   });
+
+  app.use(
+    "/api/",
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 100,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+    })
+  );
 
   if (teamStore) {
     app.use("/api/teams", createTeamRouter({ store: teamStore, ...teamLimits }));
